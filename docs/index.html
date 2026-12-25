@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Polymarket Whale Copy-Trading &amp; Quarter-Kelly Simulator — sharp-copybot</title>
   <meta name="description" content="Simulate non-custodial Polymarket whale copy-trading with live Quarter-Kelly (0.25x) allocations, risk caps, and exact sharp-copybot CLI commands." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1526'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34'%3E%F0%9F%90%8B%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #070b14;
@@ -251,7 +252,9 @@
     budgetUsd: 250,
     maxPerTradeUsd: 50,
     edgeBps: 250,
-    mirrorData: null
+    mirrorData: null,
+    manualSelected: false,
+    autoSeq: 0
   };
 
   function el(tag, className, text) {
@@ -413,7 +416,35 @@
     document.getElementById("stat-remaining").textContent = "$" + remaining.toFixed(2);
   }
 
-  async function loadWallet(address, displayName) {
+  function applyMirrorResult(clean, displayName, data, noteSuffix) {
+    state.selectedWallet = clean;
+    state.selectedName = (data && data.name) || displayName || (clean.slice(0, 6) + "..." + clean.slice(-4));
+    state.mirrorData = data || { positions: [] };
+
+    document.getElementById("inp-wallet").value = clean;
+    document.getElementById("active-wallet-title").textContent = state.selectedName;
+    document.getElementById("active-wallet-addr").textContent = clean;
+    document.querySelectorAll(".whale-card").forEach(function (card) {
+      card.classList.toggle("active", card.dataset.addr.toLowerCase() === clean.toLowerCase());
+    });
+    updateCliAndCta();
+
+    const posCount = Array.isArray(state.mirrorData.positions) ? state.mirrorData.positions.length : (data && data.count ? data.count : 0);
+    const updatedPart = data && data.updatedAt ? " · Updated " + data.updatedAt.slice(11, 19) + " UTC" : "";
+    const notePart = noteSuffix ? " " + noteSuffix : "";
+    document.getElementById("mirror-status").textContent =
+      "Loaded " + posCount + " live open positions" + notePart + updatedPart;
+    renderAllocations();
+  }
+
+  async function fetchMirrorPayload(address) {
+    const url = SHARP_BASE + "/api/wallet/mirror?wallet=" + encodeURIComponent(address) + "&limit=20";
+    const resp = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    return await resp.json();
+  }
+
+  async function loadWallet(address, displayName, isManual) {
     const clean = String(address || "").trim();
     const errEl = document.getElementById("wallet-error");
     if (!EVM_RE.test(clean)) {
@@ -422,6 +453,10 @@
       return;
     }
     errEl.hidden = true;
+    if (isManual) {
+      state.manualSelected = true;
+      state.autoSeq += 1;
+    }
     state.selectedWallet = clean;
     state.selectedName = displayName || (clean.slice(0, 6) + "..." + clean.slice(-4));
 
@@ -436,22 +471,49 @@
     updateCliAndCta();
 
     try {
-      const url = SHARP_BASE + "/api/wallet/mirror?wallet=" + encodeURIComponent(clean) + "&limit=20";
-      const resp = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      const data = await resp.json();
-      state.mirrorData = data;
-      if (data.name) {
-        state.selectedName = data.name;
-        document.getElementById("active-wallet-title").textContent = data.name;
-      }
-      document.getElementById("mirror-status").textContent =
-        "Loaded " + (data.count || 0) + " live open positions" + (data.updatedAt ? " · Updated " + data.updatedAt.slice(11, 19) + " UTC" : "");
-      renderAllocations();
+      const data = await fetchMirrorPayload(clean);
+      applyMirrorResult(clean, displayName, data, "");
     } catch (err) {
       document.getElementById("mirror-status").textContent = "Error loading wallet: " + (err && err.message ? err.message : String(err));
       state.mirrorData = { positions: [] };
       renderAllocations();
+    }
+  }
+
+  async function autoSelectActiveWhale() {
+    if (!state.whales.length) return;
+    const seq = ++state.autoSeq;
+    const maxScan = Math.min(state.whales.length, 8);
+    document.getElementById("mirror-status").textContent = "Scanning top whales for live open positions...";
+    let fallback = null;
+
+    for (let i = 0; i < maxScan; i++) {
+      if (state.manualSelected || seq !== state.autoSeq) return;
+      const w = state.whales[i];
+      const addr = String(w.address || "").trim();
+      if (!EVM_RE.test(addr)) continue;
+      const label = w.name || w.shortAddress || addr;
+      try {
+        const data = await fetchMirrorPayload(addr);
+        if (state.manualSelected || seq !== state.autoSeq) return;
+        const positions = Array.isArray(data && data.positions) ? data.positions : [];
+        if (!fallback) fallback = { addr, label, data };
+        if (positions.length > 0) {
+          const note = i > 0 ? "(auto-selected #" + (w.rank || (i + 1)) + " active whale)" : "";
+          applyMirrorResult(addr, label, data, note);
+          return;
+        }
+      } catch {
+        // Skip transient wallet fetch error during auto-probe
+      }
+    }
+
+    if (state.manualSelected || seq !== state.autoSeq) return;
+    if (fallback) {
+      applyMirrorResult(fallback.addr, fallback.label, fallback.data, "");
+    } else {
+      const first = state.whales[0];
+      loadWallet(first.address, first.name || first.shortAddress, false);
     }
   }
 
@@ -467,6 +529,9 @@
       const card = el("button", "whale-card");
       card.type = "button";
       card.dataset.addr = w.address;
+      if (state.selectedWallet && state.selectedWallet.toLowerCase() === String(w.address || "").toLowerCase()) {
+        card.classList.add("active");
+      }
 
       const top = el("div", "whale-top");
       top.appendChild(el("span", "whale-name", "#" + w.rank + " " + (w.name || w.shortAddress)));
@@ -479,13 +544,13 @@
       card.appendChild(sub);
 
       card.addEventListener("click", function () {
-        loadWallet(w.address, w.name || w.shortAddress);
+        loadWallet(w.address, w.name || w.shortAddress, true);
       });
       list.appendChild(card);
     }
 
     if (!state.selectedWallet && state.whales.length) {
-      loadWallet(state.whales[0].address, state.whales[0].name || state.whales[0].shortAddress);
+      autoSelectActiveWhale();
     }
   }
 
@@ -538,7 +603,7 @@
       renderAllocations();
     });
     document.getElementById("btn-load-wallet").addEventListener("click", function () {
-      loadWallet(document.getElementById("inp-wallet").value, "");
+      loadWallet(document.getElementById("inp-wallet").value, "", true);
     });
     document.getElementById("inp-period").addEventListener("change", function (e) {
       state.period = e.target.value;
