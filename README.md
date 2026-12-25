@@ -1,6 +1,10 @@
 # `polymarket-copy-trading-bot` (`sharp-copybot`)
 
+[![Live Whale Mirror Simulator](https://img.shields.io/badge/Live%20Simulator-GitHub%20Pages-00d395?style=for-the-badge)](https://adityawirawan002.github.io/polymarket-copy-trading-bot/)
+
 Zero-bloat, **100% non-custodial** Python 3.10+ Polymarket Copy-Trading, Whale Mirror & UMA OracleWatch Bot powered by [Sharp (`sharp.monis.dpdns.org`)](https://sharp.monis.dpdns.org/?tab=copy).
+
+**Live Whale Mirror & Quarter-Kelly Simulator:** [https://adityawirawan002.github.io/polymarket-copy-trading-bot/](https://adityawirawan002.github.io/polymarket-copy-trading-bot/)
 
 - **Stdlib-Only Core**: Zero mandatory third-party packages (`urllib`, `json`, `argparse`, `dataclasses`, `unittest`). Optional `eth-account` only if you opt in to local `--execute` EIP-712 signing.
 - **Safe `DRY_RUN=True` Default**: Every `watch` run simulates guardrails, Quarter-Kelly sizing, orderbook slippage, and unsigned CLOB V2 EIP-712 payload construction without signing or submitting anything.

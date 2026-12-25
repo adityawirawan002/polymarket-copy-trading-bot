@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Polymarket Whale Copy-Trading &amp; Quarter-Kelly Simulator — sharp-copybot</title>
+  <meta name="description" content="Simulate non-custodial Polymarket whale copy-trading with live Quarter-Kelly (0.25x) allocations, risk caps, and exact sharp-copybot CLI commands." />
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0e1526;
+      --surface-2: #141e35;
+      --border: #223050;
+      --text: #e6eefc;
+      --muted: #8ea1c4;
+      --accent: #00d395;
+      --accent-2: #38bdf8;
+      --danger: #fb7185;
+      --warn: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top center, #112445 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 18px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: clamp(1.35rem, 2.5vw, 1.9rem); letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin: 0; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; text-decoration: none; transition: border-color .15s, transform .1s;
+    }
+    .btn:hover { border-color: var(--accent-2); text-decoration: none; transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, #00d395, #0ea5e9); color: #04101b; border: none; }
+    .btn-sm { padding: 6px 10px; font-size: 0.79rem; border-radius: 8px; }
+    .preset-btn.active { border-color: var(--accent); background: rgba(0, 211, 149, 0.14); color: var(--accent); }
+    .layout {
+      display: grid; grid-template-columns: minmax(290px, 360px) minmax(0, 1fr); gap: 18px; align-items: start;
+    }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+    .panel {
+      background: rgba(14, 21, 38, 0.92); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    }
+    .panel-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .panel-head h2 { margin: 0; font-size: 1.02rem; }
+    .whales-list { display: flex; flex-direction: column; gap: 8px; max-height: 620px; overflow-y: auto; }
+    .whale-card {
+      width: 100%; text-align: left; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .whale-card:hover { border-color: var(--accent-2); }
+    .whale-card.active { border-color: var(--accent); background: rgba(0, 211, 149, 0.09); }
+    .whale-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .whale-name { font-weight: 700; font-size: 0.9rem; }
+    .whale-sub { display: flex; justify-content: space-between; gap: 8px; }
+    .controls-grid {
+      display: grid; grid-template-columns: minmax(0, 1.8fr) repeat(3, minmax(110px, 1fr)); gap: 10px; margin-bottom: 12px;
+    }
+    @media (max-width: 760px) { .controls-grid { grid-template-columns: 1fr; } }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 0.77rem; color: var(--muted); }
+    input, select {
+      background: #0a1020; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 0.85rem;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent-2); }
+    .budget-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+    }
+    @media (max-width: 680px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .stat-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-family: var(--mono); font-size: 1rem; font-weight: 700; margin-top: 4px; }
+    .cli-box {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #050811; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .cli-code { font-family: var(--mono); font-size: 0.8rem; color: #c7e0ff; word-break: break-all; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(34, 48, 80, 0.65); }
+    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; }
+    .pos-title { font-weight: 600; }
+    .badge {
+      display: inline-block; font-family: var(--mono); font-size: 0.71rem; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+    }
+    .badge-ok { background: rgba(0, 211, 149, 0.14); color: var(--accent); border: 1px solid rgba(0, 211, 149, 0.3); }
+    .badge-warn { background: rgba(251, 191, 36, 0.12); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.3); }
+    .err-box {
+      background: rgba(251, 113, 133, 0.12); border: 1px solid rgba(251, 113, 133, 0.35);
+      color: var(--danger); border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; margin-bottom: 10px;
+    }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .small { font-size: 0.76rem; }
+    .green { color: var(--accent); }
+    .red { color: var(--danger); }
+    footer {
+      margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 0.8rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Polymarket Whale Copy-Trading &amp; Quarter-Kelly Simulator</h1>
+        <p class="subtitle">Pick a top profitable whale or paste any Polygon <code>0x...</code> address to simulate live <code>sharp-copybot</code> Quarter-Kelly (0.25x) allocations.</p>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="cta-mirror-live" href="https://sharp.monis.dpdns.org/?tab=copy&amp;src=copybot-pages" target="_blank" rel="noopener noreferrer">&#9889; Mirror Live on Sharp CLOB V2</a>
+        <a class="btn" href="https://github.com/adityawirawan002/polymarket-copy-trading-bot" target="_blank" rel="noopener noreferrer">GitHub Bot</a>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="panel">
+        <div class="panel-head">
+          <h2>Top Whales</h2>
+          <select id="inp-period" aria-label="Leaderboard Time Period">
+            <option value="day">24h</option>
+            <option value="week" selected>7d</option>
+            <option value="month">30d</option>
+            <option value="all">All-Time</option>
+          </select>
+        </div>
+        <div class="small mono muted" id="lb-status" style="margin-bottom: 10px;">Loading...</div>
+        <div class="whales-list" id="whales-list"></div>
+      </aside>
+
+      <main class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 id="active-wallet-title">Select a whale</h2>
+            <div class="small mono muted" id="active-wallet-addr"></div>
+          </div>
+          <span class="small mono muted" id="mirror-status"></span>
+        </div>
+
+        <div class="controls-grid">
+          <label>Custom Whale Wallet (0x...)
+            <div style="display:flex; gap:6px;">
+              <input id="inp-wallet" type="text" placeholder="0x..." style="width:100%;" />
+              <button class="btn btn-sm" id="btn-load-wallet" type="button">Load</button>
+            </div>
+          </label>
+          <label>Total Budget ($)
+            <input id="inp-budget" type="number" min="10" step="10" value="250" />
+          </label>
+          <label>Max / Trade ($)
+            <input id="inp-max-trade" type="number" min="5" step="5" value="63" />
+          </label>
+          <label>Implied Edge (bps)
+            <input id="inp-edge" type="number" min="25" max="2000" step="25" value="250" />
+          </label>
+        </div>
+
+        <div class="budget-bar">
+          <span class="small muted">Quick Budget Presets:</span>
+          <button class="btn btn-sm preset-btn" data-budget="50" type="button">$50</button>
+          <button class="btn btn-sm preset-btn active" data-budget="250" type="button">$250</button>
+          <button class="btn btn-sm preset-btn" data-budget="1000" type="button">$1,000</button>
+        </div>
+
+        <div class="err-box" id="wallet-error" hidden></div>
+
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-label">Simulated Allocation</div><div class="stat-val green" id="stat-allocated">--</div></div>
+          <div class="stat-box"><div class="stat-label">Approved Positions</div><div class="stat-val" id="stat-approved">--</div></div>
+          <div class="stat-box"><div class="stat-label">Whale Open Value</div><div class="stat-val" id="stat-whale-val">--</div></div>
+          <div class="stat-box"><div class="stat-label">Unallocated Cash</div><div class="stat-val muted" id="stat-remaining">--</div></div>
+        </div>
+
+        <div class="cli-box">
+          <div>
+            <div class="stat-label">Dry-Run Copy-Trade Command (Safe Default)</div>
+            <code class="cli-code" id="cli-watch">sharp-copybot watch --wallet ... --budget 250 --dry-run</code>
+          </div>
+          <button class="btn btn-sm" id="btn-copy-watch" type="button">Copy CLI</button>
+        </div>
+        <div class="cli-box" style="margin-bottom: 14px;">
+          <div>
+            <div class="stat-label">Inspect Open Positions (Zero Dependencies)</div>
+            <code class="cli-code" id="cli-mirror">python3 -m sharp_copybot mirror ...</code>
+          </div>
+          <button class="btn btn-sm" id="btn-copy-mirror" type="button">Copy</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Market &amp; Outcome</th>
+                <th>Live Price</th>
+                <th>Whale Value / PnL</th>
+                <th>0.25x Kelly USD</th>
+                <th>Est. Shares</th>
+                <th>Guardrail</th>
+              </tr>
+            </thead>
+            <tbody id="alloc-body"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <footer>
+      <div>100% Non-Custodial · DRY_RUN=True default · Transparent CLOB V2 builder fee (15 bps taker / 5 bps maker) applies only to signed, filled on-chain trades.</div>
+      <div>
+        <a href="https://adityawirawan002.github.io/polymarket-clob-v2-starter/" target="_blank" rel="noopener noreferrer">CLOB V2 Starter</a> &middot;
+        <a href="https://adityawirawan002.github.io/defi-agent-tools/" target="_blank" rel="noopener noreferrer">DeFi Agent Tools</a> &middot;
+        <a href="https://github.com/adityawirawan002/polymarket-whale-alert-bot" target="_blank" rel="noopener noreferrer">Whale Alert Bot</a>
+      </div>
+    </footer>
+  </div>
+  <script>
+(function () {
+  "use strict";
+
+  const SHARP_BASE = "https://sharp.monis.dpdns.org";
+  const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
+
+  const state = {
+    whales: [],
+    period: "week",
+    sortBy: "PNL",
+    selectedWallet: "",
+    selectedName: "",
+    budgetUsd: 250,
+    maxPerTradeUsd: 50,
+    edgeBps: 250,
+    mirrorData: null
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function fmtUsd(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return "--";
+    const sign = v < 0 ? "-" : "";
+    const abs = Math.abs(v);
+    if (abs >= 1e6) return sign + "$" + (abs / 1e6).toFixed(2) + "M";
+    if (abs >= 1e3) return sign + "$" + abs.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    return sign + "$" + abs.toFixed(2);
+  }
+
+  function copyText(text, btn) {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(function () {
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(function () { btn.textContent = orig; }, 1400);
+    }).catch(function () {});
+  }
+
+  function quarterKellyUsd(bankrollUsd, marketPrice, edgeBps, maxUsdPerTrade) {
+    const bankroll = Number(bankrollUsd);
+    const price = Number(marketPrice);
+    if (!Number.isFinite(bankroll) || bankroll <= 0 || !Number.isFinite(price) || price <= 0.02 || price >= 0.98) {
+      return 0;
+    }
+    const pWin = Math.min(0.995, price + Number(edgeBps || 250) / 10000);
+    if (pWin <= price) return 0;
+    const fullKelly = (pWin - price) / (1 - price);
+    const rawUsd = bankroll * fullKelly * 0.25;
+    return Math.round(Math.max(0, Math.min(rawUsd, Number(maxUsdPerTrade || bankroll), bankroll)) * 100) / 100;
+  }
+
+  function updateCliAndCta() {
+    const wallet = state.selectedWallet || "0x4bff30af91642dc7d2b19a8664378fe55c45fc26";
+    const budget = Math.max(1, Math.round(Number(state.budgetUsd) || 250));
+    const watchCmd = "sharp-copybot watch --wallet " + wallet + " --budget " + budget + " --dry-run";
+    const mirrorCmd = "python3 -m sharp_copybot mirror " + wallet;
+    document.getElementById("cli-watch").textContent = watchCmd;
+    document.getElementById("cli-mirror").textContent = mirrorCmd;
+
+    const cta = document.getElementById("cta-mirror-live");
+    cta.href = SHARP_BASE + "/?tab=copy&wallet=" + encodeURIComponent(wallet) + "&src=copybot-pages";
+  }
+
+  function renderAllocations() {
+    updateCliAndCta();
+    const tbody = document.getElementById("alloc-body");
+    clear(tbody);
+
+    const data = state.mirrorData;
+    const positions = data && Array.isArray(data.positions) ? data.positions : [];
+    const budget = Math.max(1, Number(state.budgetUsd) || 250);
+    const maxPerTrade = Math.max(1, Math.min(budget, Number(state.maxPerTradeUsd) || Math.round(budget * 0.25)));
+    const edgeBps = Math.max(25, Math.min(2000, Number(state.edgeBps) || 250));
+
+    if (!positions.length) {
+      const tr = el("tr");
+      const td = el("td", "muted", "No open Polymarket positions found for this wallet.");
+      td.colSpan = 6;
+      tr.appendChild(td);
+      document.getElementById("stat-allocated").textContent = "$0.00";
+      document.getElementById("stat-approved").textContent = "0 / 0";
+      document.getElementById("stat-whale-val").textContent = "$0.00";
+      document.getElementById("stat-remaining").textContent = fmtUsd(budget);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    let remaining = budget;
+    let totalAllocated = 0;
+    let approvedCount = 0;
+
+    for (let i = 0; i < positions.length; i++) {
+      const pos = positions[i];
+      const px = Number(pos.curPrice || pos.avgPrice || 0);
+      const whaleVal = Number(pos.currentValueUsd || 0);
+      const pnlPct = Number(pos.percentPnl || 0);
+
+      let allocUsd = 0;
+      let shares = 0;
+      let statusLabel = "SKIPPED";
+      let statusClass = "badge badge-warn";
+
+      if (px < 0.02 || px > 0.98) {
+        statusLabel = "PRICE BOUNDS";
+      } else if (remaining <= 0) {
+        statusLabel = "BUDGET CAP";
+      } else {
+        const kelly = quarterKellyUsd(budget, px, edgeBps, maxPerTrade);
+        let target = Math.round(Math.min(kelly, maxPerTrade, remaining) * 100) / 100;
+        let sh = px > 0 ? Math.round((target / px) * 100) / 100 : 0;
+        const minShares = 5;
+        if (sh < minShares) {
+          const minUsd = Math.round((minShares * px + 0.01) * 100) / 100;
+          if (minUsd <= Math.min(maxPerTrade, remaining, budget)) {
+            target = minUsd;
+            sh = Math.round((target / px) * 100) / 100;
+          } else {
+            target = 0;
+            sh = 0;
+            statusLabel = "MIN 5 SH";
+          }
+        }
+        if (target > 0) {
+          allocUsd = target;
+          shares = sh;
+          remaining = Math.max(0, Math.round((remaining - allocUsd) * 100) / 100);
+          totalAllocated = Math.round((totalAllocated + allocUsd) * 100) / 100;
+          approvedCount += 1;
+          statusLabel = "APPROVED";
+          statusClass = "badge badge-ok";
+        }
+      }
+
+      const tr = el("tr");
+
+      const mktTd = el("td");
+      mktTd.appendChild(el("div", "pos-title", pos.title || pos.question || pos.slug || "Polymarket Market"));
+      mktTd.appendChild(el("div", "small muted", "Outcome: " + (pos.outcome || "Yes") + (pos.slug ? " · " + pos.slug : "")));
+      tr.appendChild(mktTd);
+
+      tr.appendChild(el("td", "mono", px > 0 ? (px * 100).toFixed(1) + "\u00a2" : "--"));
+
+      const whaleTd = el("td");
+      whaleTd.appendChild(el("div", "mono", fmtUsd(whaleVal)));
+      whaleTd.appendChild(el("div", "small mono " + (pnlPct >= 0 ? "green" : "red"), (pnlPct >= 0 ? "+" : "") + pnlPct.toFixed(1) + "%"));
+      tr.appendChild(whaleTd);
+
+      tr.appendChild(el("td", "mono " + (allocUsd > 0 ? "green" : "muted"), allocUsd > 0 ? "$" + allocUsd.toFixed(2) : "$0.00"));
+      tr.appendChild(el("td", "mono", shares > 0 ? shares.toFixed(2) + " sh" : "--"));
+
+      const stTd = el("td");
+      stTd.appendChild(el("span", statusClass, statusLabel));
+      tr.appendChild(stTd);
+
+      tbody.appendChild(tr);
+    }
+
+    const totalWhaleVal = data.summary && Number.isFinite(Number(data.summary.totalValueUsd))
+      ? Number(data.summary.totalValueUsd)
+      : positions.reduce(function (acc, p) { return acc + Number(p.currentValueUsd || 0); }, 0);
+
+    document.getElementById("stat-allocated").textContent = "$" + totalAllocated.toFixed(2);
+    document.getElementById("stat-approved").textContent = approvedCount + " / " + positions.length;
+    document.getElementById("stat-whale-val").textContent = fmtUsd(totalWhaleVal);
+    document.getElementById("stat-remaining").textContent = "$" + remaining.toFixed(2);
+  }
+
+  async function loadWallet(address, displayName) {
+    const clean = String(address || "").trim();
+    const errEl = document.getElementById("wallet-error");
+    if (!EVM_RE.test(clean)) {
+      errEl.textContent = "Enter a valid 42-character Polygon 0x wallet address.";
+      errEl.hidden = false;
+      return;
+    }
+    errEl.hidden = true;
+    state.selectedWallet = clean;
+    state.selectedName = displayName || (clean.slice(0, 6) + "..." + clean.slice(-4));
+
+    document.getElementById("inp-wallet").value = clean;
+    document.getElementById("active-wallet-title").textContent = state.selectedName;
+    document.getElementById("active-wallet-addr").textContent = clean;
+    document.getElementById("mirror-status").textContent = "Fetching live /api/wallet/mirror...";
+
+    document.querySelectorAll(".whale-card").forEach(function (card) {
+      card.classList.toggle("active", card.dataset.addr.toLowerCase() === clean.toLowerCase());
+    });
+    updateCliAndCta();
+
+    try {
+      const url = SHARP_BASE + "/api/wallet/mirror?wallet=" + encodeURIComponent(clean) + "&limit=20";
+      const resp = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      state.mirrorData = data;
+      if (data.name) {
+        state.selectedName = data.name;
+        document.getElementById("active-wallet-title").textContent = data.name;
+      }
+      document.getElementById("mirror-status").textContent =
+        "Loaded " + (data.count || 0) + " live open positions" + (data.updatedAt ? " · Updated " + data.updatedAt.slice(11, 19) + " UTC" : "");
+      renderAllocations();
+    } catch (err) {
+      document.getElementById("mirror-status").textContent = "Error loading wallet: " + (err && err.message ? err.message : String(err));
+      state.mirrorData = { positions: [] };
+      renderAllocations();
+    }
+  }
+
+  function renderWhales() {
+    const list = document.getElementById("whales-list");
+    clear(list);
+    if (!state.whales.length) {
+      list.appendChild(el("div", "muted", "No leaderboard whales returned."));
+      return;
+    }
+    for (let i = 0; i < state.whales.length; i++) {
+      const w = state.whales[i];
+      const card = el("button", "whale-card");
+      card.type = "button";
+      card.dataset.addr = w.address;
+
+      const top = el("div", "whale-top");
+      top.appendChild(el("span", "whale-name", "#" + w.rank + " " + (w.name || w.shortAddress)));
+      top.appendChild(el("span", "mono green", "+" + fmtUsd(w.pnlUsd)));
+      card.appendChild(top);
+
+      const sub = el("div", "whale-sub small muted mono");
+      sub.appendChild(el("span", "", w.shortAddress || w.address.slice(0, 10)));
+      sub.appendChild(el("span", "", "Vol " + fmtUsd(w.volumeUsd)));
+      card.appendChild(sub);
+
+      card.addEventListener("click", function () {
+        loadWallet(w.address, w.name || w.shortAddress);
+      });
+      list.appendChild(card);
+    }
+
+    if (!state.selectedWallet && state.whales.length) {
+      loadWallet(state.whales[0].address, state.whales[0].name || state.whales[0].shortAddress);
+    }
+  }
+
+  async function loadLeaderboard() {
+    const status = document.getElementById("lb-status");
+    status.textContent = "Fetching live whales...";
+    try {
+      const url = SHARP_BASE + "/api/leaderboard/whales?timePeriod=" + encodeURIComponent(state.period) + "&sortBy=" + encodeURIComponent(state.sortBy) + "&limit=15";
+      const resp = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      state.whales = Array.isArray(data.whales) ? data.whales : [];
+      status.textContent = state.whales.length + " live whales (" + state.period + ")";
+      renderWhales();
+    } catch (err) {
+      status.textContent = "Leaderboard error: " + (err && err.message ? err.message : String(err));
+    }
+  }
+
+  function setBudget(val) {
+    state.budgetUsd = Math.max(1, Number(val) || 250);
+    state.maxPerTradeUsd = Math.max(5, Math.round(state.budgetUsd * 0.25));
+    document.getElementById("inp-budget").value = String(state.budgetUsd);
+    document.getElementById("inp-max-trade").value = String(state.maxPerTradeUsd);
+    document.querySelectorAll(".preset-btn").forEach(function (b) {
+      b.classList.toggle("active", Number(b.dataset.budget) === state.budgetUsd);
+    });
+    renderAllocations();
+  }
+
+  function wireControls() {
+    document.querySelectorAll(".preset-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        setBudget(Number(btn.dataset.budget));
+      });
+    });
+    document.getElementById("inp-budget").addEventListener("input", function (e) {
+      state.budgetUsd = Math.max(1, Number(e.target.value) || 250);
+      document.querySelectorAll(".preset-btn").forEach(function (b) {
+        b.classList.toggle("active", Number(b.dataset.budget) === state.budgetUsd);
+      });
+      renderAllocations();
+    });
+    document.getElementById("inp-max-trade").addEventListener("input", function (e) {
+      state.maxPerTradeUsd = Math.max(1, Number(e.target.value) || 50);
+      renderAllocations();
+    });
+    document.getElementById("inp-edge").addEventListener("input", function (e) {
+      state.edgeBps = Math.max(25, Number(e.target.value) || 250);
+      renderAllocations();
+    });
+    document.getElementById("btn-load-wallet").addEventListener("click", function () {
+      loadWallet(document.getElementById("inp-wallet").value, "");
+    });
+    document.getElementById("inp-period").addEventListener("change", function (e) {
+      state.period = e.target.value;
+      loadLeaderboard();
+    });
+    document.getElementById("btn-copy-watch").addEventListener("click", function (e) {
+      copyText(document.getElementById("cli-watch").textContent, e.currentTarget);
+    });
+    document.getElementById("btn-copy-mirror").addEventListener("click", function (e) {
+      copyText(document.getElementById("cli-mirror").textContent, e.currentTarget);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    wireControls();
+    setBudget(250);
+    loadLeaderboard();
+  });
+})();
+
+  </script>
+</body>
+</html>
