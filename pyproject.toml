@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polymarket-copy-trading-bot"
+version = "0.1.0"
+description = "Zero-dependency Python Polymarket Copy-Trading & Whale Mirror Bot with deterministic risk guardrails, Quarter-Kelly sizing, UMA OracleWatch radar, and non-custodial CLOB V2 EIP-712 order building."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "adityawirawan002" }
+]
+keywords = [
+  "polymarket",
+  "copy-trading",
+  "trading-bot",
+  "prediction-markets",
+  "whale-tracker",
+  "clob",
+  "eip-712",
+  "defi"
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Financial and Insurance Industry",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Office/Business :: Financial :: Investment"
+]
+dependencies = []
+
+[project.optional-dependencies]
+sign = ["eth-account>=0.11.0"]
+
+[project.scripts]
+sharp-copybot = "sharp_copybot.cli:main"
+
+[project.urls]
+Homepage = "https://sharp.monis.dpdns.org/?tab=copy"
+Repository = "https://github.com/adityawirawan002/polymarket-copy-trading-bot"
+Issues = "https://github.com/adityawirawan002/polymarket-copy-trading-bot/issues"
+
+[tool.setuptools.packages.find]
+include = ["sharp_copybot*"]
