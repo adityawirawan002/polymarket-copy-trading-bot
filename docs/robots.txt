@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://adityawirawan002.github.io/polymarket-copy-trading-bot/sitemap.xml
