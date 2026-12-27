@@ -93,9 +93,10 @@
     .layout {
       display: grid; grid-template-columns: minmax(290px, 360px) minmax(0, 1fr); gap: 18px; align-items: start;
     }
-    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
     .panel {
       background: rgba(14, 21, 38, 0.92); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      min-width: 0; max-width: 100%;
     }
     .panel-head {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;
@@ -115,11 +116,11 @@
     .controls-grid {
       display: grid; grid-template-columns: minmax(0, 1.8fr) repeat(3, minmax(110px, 1fr)); gap: 10px; margin-bottom: 12px;
     }
-    @media (max-width: 760px) { .controls-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 760px) { .controls-grid { grid-template-columns: minmax(0, 1fr); } }
     label { display: flex; flex-direction: column; gap: 5px; font-size: 0.77rem; color: var(--muted); }
     input, select {
       background: #0a1020; color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 0.85rem;
+      border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 0.85rem; min-width: 0; max-width: 100%;
     }
     input:focus, select:focus { outline: none; border-color: var(--accent-2); }
     .budget-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
@@ -138,7 +139,7 @@
       padding: 10px 12px; margin-bottom: 10px;
     }
     .cli-code { font-family: var(--mono); font-size: 0.8rem; color: #c7e0ff; word-break: break-all; }
-    .table-wrap { overflow-x: auto; }
+    .table-wrap { overflow-x: auto; max-width: 100%; }
     table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
     th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(34, 48, 80, 0.65); }
     th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; }
