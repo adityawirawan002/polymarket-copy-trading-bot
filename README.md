@@ -90,7 +90,9 @@ Orders constructed by `sharp-copybot` dynamically fetch the active Polymarket CL
 ## Ecosystem Links
 
 - **Web Terminal & Telegram Mini App**: [sharp.monis.dpdns.org/?tab=copy](https://sharp.monis.dpdns.org/?tab=copy)
-- **Node.js CLI & Stdio MCP**: `npx @moni73/sharp-poly-cli` ([GitHub](https://github.com/adityawirawan002/sharp-poly-cli))
+- **Node.js CLI & Stdio MCP**: `npx @moni73/sharp-poly-cli@1.4.2` ([GitHub](https://github.com/adityawirawan002/sharp-poly-cli))
+- **Companion `@moni73/*` Packages**: [`@moni73/defi-agent-tools@1.3.1`](https://www.npmjs.com/package/@moni73/defi-agent-tools) · [`@moni73/solana-rug-swap-mcp@1.0.2`](https://www.npmjs.com/package/@moni73/solana-rug-swap-mcp) · [`@moni73/swap-widget@1.1.0`](https://www.npmjs.com/package/@moni73/swap-widget)
+- **Live Hugging Face Open Datasets (2)**: [Moni73/polymarket-whale-uma-perps-snapshot](https://huggingface.co/datasets/Moni73/polymarket-whale-uma-perps-snapshot) · [Moni73/solana-rug-safety-and-defi-funding-snapshot](https://huggingface.co/datasets/Moni73/solana-rug-safety-and-defi-funding-snapshot)
 - **Official MCP Registry**: `io.github.adityawirawan002/sharp-polymarket`
 
 ## Running Tests
